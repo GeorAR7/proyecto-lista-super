@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lista del súper — Sistema experto en Prolog</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="encabezado">
+    <div>
+      <h1>Lista del súper</h1>
+      <p class="subtitulo">Sistema experto · paradigma lógico</p>
+    </div>
+    <div class="encabezado-acciones">
+      <span class="motor">Motor: SWI-Prolog</span>
+      <button type="button" id="btn-reiniciar" class="btn btn-peligro">Reiniciar datos</button>
+    </div>
+  </header>
+
+  <div id="confirmar-reinicio" class="confirmacion" hidden>
+    <p>¿Volver al estado inicial? Se perderán los cambios de despensa y menú.</p>
+    <button type="button" id="btn-reiniciar-si" class="btn btn-peligro">Sí, reiniciar</button>
+    <button type="button" id="btn-reiniciar-no" class="btn">Cancelar</button>
+  </div>
+
+  <div id="aviso" class="aviso" role="alert" hidden>
+    <span id="aviso-texto"></span>
+    <button type="button" id="aviso-cerrar" class="btn btn-chico" aria-label="Cerrar aviso">Cerrar</button>
+  </div>
+  <div id="exito" class="exito" role="status" aria-live="polite" hidden></div>
+
+  <nav class="pestanas" role="tablist" aria-label="Secciones">
+    <button type="button" role="tab" data-tab="despensa" aria-selected="true">Despensa</button>
+    <button type="button" role="tab" data-tab="recetas" aria-selected="false">Recetas y menú</button>
+    <button type="button" role="tab" data-tab="lista" aria-selected="false">Lista de compras</button>
+    <button type="button" role="tab" data-tab="planeador" aria-selected="false">Planeador</button>
+    <button type="button" role="tab" data-tab="sugerencias" aria-selected="false">Sugerencias</button>
+  </nav>
+
+  <main>
+    <section id="despensa" class="panel" role="tabpanel">
+      <h2>Despensa</h2>
+      <p class="consulta" id="q-despensa"></p>
+      <div id="tabla-despensa"></div>
+
+      <div class="formularios">
+        <form id="form-agregar" class="tarjeta">
+          <h3>Agregar a la despensa</h3>
+          <label>Producto <select id="agregar-producto" required></select></label>
+          <label>Cantidad <input id="agregar-cantidad" type="number" min="1" step="1" value="1" required></label>
+          <button type="submit" class="btn btn-primario">Agregar</button>
+        </form>
+        <form id="form-consumir" class="tarjeta">
+          <h3>Consumir de la despensa</h3>
+          <label>Producto <select id="consumir-producto" required></select></label>
+          <label>Cantidad <input id="consumir-cantidad" type="number" min="1" step="1" value="1" required></label>
+          <button type="submit" class="btn btn-primario">Consumir</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="recetas" class="panel" role="tabpanel" hidden>
+      <h2>Recetas y menú</h2>
+      <p class="consulta" id="q-recetas"></p>
+      <p class="menu-actual">Menú actual: <strong id="menu-actual"></strong></p>
+      <div id="tarjetas-recetas" class="rejilla"></div>
+    </section>
+
+    <section id="lista" class="panel" role="tabpanel" hidden>
+      <h2>Lista de compras</h2>
+      <p class="consulta" id="q-lista"></p>
+      <div id="contenido-lista"></div>
+    </section>
+
+    <section id="planeador" class="panel" role="tabpanel" hidden>
+      <h2>Planeador de menús con presupuesto</h2>
+      <form id="form-planear" class="tarjeta form-linea">
+        <label>Número de recetas <input id="plan-n" type="number" min="1" step="1" value="3" required></label>
+        <label>Presupuesto ($) <input id="plan-presupuesto" type="number" min="0" step="1" value="150" required></label>
+        <label>Máximo de resultados <input id="plan-max" type="number" min="1" max="200" step="1" value="5" required></label>
+        <button type="submit" class="btn btn-primario">Buscar menús</button>
+      </form>
+      <p class="consulta" id="q-planeador"></p>
+      <div id="resultados-planeador" class="rejilla"></div>
+    </section>
+
+    <section id="sugerencias" class="panel" role="tabpanel" hidden>
+      <h2>Sugerencias</h2>
+      <p class="consulta" id="q-sugerencias"></p>
+      <div class="formularios">
+        <div class="tarjeta">
+          <h3>Puedes preparar ya</h3>
+          <ul id="lista-puede"></ul>
+        </div>
+        <div class="tarjeta">
+          <h3>Te falta solo un producto</h3>
+          <ul id="lista-casi"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

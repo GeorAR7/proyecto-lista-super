@@ -1,0 +1,12 @@
+# Estado local generado en ejecución (el inicial vive en datos/estado_inicial.pl)
+datos/estado.pl
+datos/estado_pruebas.pl
+datos/estado_demo.pl
+
+# Dependencias de Node (no se usan, por si alguien corre npm)
+node_modules/
+
+# Archivos temporales del sistema
+Thumbs.db
+.DS_Store
+desktop.ini

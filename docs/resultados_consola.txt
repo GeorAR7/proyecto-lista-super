@@ -1,0 +1,64 @@
+% Sistema experto: lista del súper — salida real de consola
+% SWI-Prolog 10.0.2 · estado inicial (datos/estado_inicial.pl)
+
+% ---------- 1. Lista de compras del menú actual ----------
+?- lista_compras(L).
+L = [arroz-250,carne-500,cebolla-2,cilantro-1,jitomate-3,limon-3,tortilla-8].
+
+% ---------- 2. Costo total (paquetes completos) ----------
+?- costo_total(T).
+T = 162.
+
+% ---------- 3. Compras en el pasillo de frutas y verduras (todas las soluciones) ----------
+?- comprar_en_pasillo(frutas_verduras, P, C).
+P = cebolla,
+C = 2 ;
+P = cilantro,
+C = 1 ;
+P = jitomate,
+C = 3 ;
+P = limon,
+C = 3.
+
+% ---------- 4. Mejor compra de 1200 g de carne ----------
+?- mejor_compra(carne, 1200, Pk, C).
+Pk = [paquete('paquete 1 kg',1000,180,1),paquete('paquete 500 g',500,95,1)],
+C = 275.
+
+% ---------- 5. Sugerencias ----------
+?- puede_preparar(R).
+R = pasta_con_queso.
+?- casi_puede(R, P).
+R = huevos_a_la_mexicana,
+P = jitomate ;
+R = licuado_de_platano,
+P = platano.
+
+% ---------- 6. Planeador: menús de 3 recetas con presupuesto de $150 (máx. 5) ----------
+?- generar_menus(3, 150, 5, R).
+R = [ menu([huevos_a_la_mexicana,licuado_de_platano,pasta_con_queso],11),
+  menu([licuado_de_platano,pasta_con_queso,sopa_de_verduras],25),
+  menu([arroz_rojo,licuado_de_platano,pasta_con_queso],29),
+  menu([ensalada,licuado_de_platano,pasta_con_queso],33),
+  menu([huevos_a_la_mexicana,pasta_con_queso,sopa_de_verduras],35)
+].
+
+% ---------- 7. Base dinámica: agregar 500 g de carne a la despensa ----------
+?- agregar_despensa(carne, 500).
+true.
+?- lista_compras(L).
+L = [arroz-250,cebolla-2,cilantro-1,jitomate-3,limon-3,tortilla-8].
+?- costo_total(T).
+T = 67.
+
+% ---------- 8. Base dinámica: cocinar pasta con queso ----------
+?- cocinar(pasta_con_queso).
+true.
+?- disponible(pasta, D).
+D = 300.
+?- disponible(queso, D).
+D = 50.
+?- disponible(leche, D).
+D = 750.
+
+% Estado inicial restaurado.
