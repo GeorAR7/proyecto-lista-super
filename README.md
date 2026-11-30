@@ -10,7 +10,7 @@
    ```
 2. **Clona el repositorio:**
    ```powershell
-   git clone <URL-del-repositorio>
+   git clone https://github.com/GeorAR7/proyecto-lista-super.git
    cd proyecto-lista-super
    ```
    (o abre PowerShell directamente en la carpeta del proyecto: en el Explorador,
