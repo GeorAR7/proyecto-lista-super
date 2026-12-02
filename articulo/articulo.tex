@@ -1,0 +1,507 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts % permite \thanks en modo conference
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla,es-nodecimaldot]{babel}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{balance}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figuras/}}
+
+% Nombres en español
+\renewcommand{\IEEEkeywordsname}{Palabras clave}
+\addto\captionsspanish{%
+  \renewcommand{\abstractname}{Resumen}%
+  \renewcommand{\IEEEkeywordsname}{Palabras clave}%
+  \renewcommand{\lstlistingname}{Listado}%
+}
+\renewcommand{\lstlistingname}{Listado}
+
+% Listados de Prolog
+\lstset{
+  language=Prolog,
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  inputencoding=utf8,
+  extendedchars=true,
+  commentstyle=\color{black!60}\itshape,
+  stringstyle=\color{black!75},
+  captionpos=b,
+  aboveskip=6pt,
+  belowskip=4pt,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+           {ñ}{{\~n}}1 {Ñ}{{\~N}}1
+}
+
+\begin{document}
+
+\title{Sistema experto basado en el paradigma lógico para la planeación de la lista del súper con presupuesto%
+\thanks{Proyecto final de la materia Lenguajes de Programación.}}
+
+\author{\IEEEauthorblockN{Jorge Aldairth García Rivera, Jorge Mauricio Sandoval Gómez, Guillermo Campos Salas,\\
+Jaqueline Flores Aguilar, Jonathan Fructuoso Mercado, Gael Askary Razo Montañez}
+\IEEEauthorblockA{Facultad de Ciencias de la Computación\\
+Benemérita Universidad Autónoma de Puebla\\
+Puebla, México
+% TODO: correos
+}}
+
+\maketitle
+
+\begin{abstract}
+Planear el menú de la semana y la lista del súper obliga a sumar ingredientes, revisar la despensa y estimar el gasto, tareas en las que es fácil olvidar productos, comprar de más o exceder el presupuesto. Este trabajo presenta un sistema basado en conocimiento, desarrollado en SWI-Prolog y acompañado de una interfaz web, que resuelve este problema mediante el paradigma lógico. El catálogo de productos, sus presentaciones comerciales y las recetas se representan como hechos; las inferencias (qué falta, qué se puede preparar, cuánto cuesta) se expresan como reglas que se resuelven por unificación y backtracking; la elección de paquetes y la generación de menús se definen con predicados recursivos, y la despensa y el menú forman una base de conocimiento dinámica. Con el estado inicial, el sistema genera la lista de compras agrupada por pasillo con un costo de \$162 al comprar paquetes completos, y el planeador evalúa las 120 combinaciones posibles de 3 recetas para proponer los menús que caben en un presupuesto dado. Una batería de 40 pruebas automatizadas verifica el comportamiento. Los resultados muestran que el paradigma lógico permite modelar y resolver este problema de forma concisa y legible.
+\par\medskip
+\textbf{\textit{Abstract}}---Planning the weekly menu and the shopping list requires adding up ingredients, checking the pantry and estimating the expense, tasks in which it is easy to forget items, overbuy or exceed the budget. This work presents a knowledge-based system, developed in SWI-Prolog with a web interface, that addresses this problem using the logic programming paradigm. Products, their commercial packages and recipes are represented as facts; inferences (what is missing, what can be cooked, how much it costs) are expressed as rules solved through unification and backtracking; package selection and menu generation are defined with recursive predicates, and the pantry and the menu form a dynamic knowledge base. With the initial state, the system produces a shopping list grouped by aisle with a cost of \$162 when buying whole packages, and the planner evaluates all 120 combinations of 3 recipes to propose the menus that fit a given budget. A suite of 40 automated tests verifies its behavior. The results show that the logic paradigm makes it possible to model and solve this problem concisely and readably.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Programación lógica, Prolog, sistemas basados en conocimiento, backtracking, recursión, planeación de compras.
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introducción}
+
+Planear la comida de la semana es un problema cotidiano con más pasos de los que parece: elegir un menú, desglosar cada receta en ingredientes, sumar las cantidades de los productos que se repiten entre recetas, compararlas con lo que ya hay en la despensa y, finalmente, decidir qué comprar y cuánto se gastará. Hecho a mano, este proceso produce errores típicos: olvidar un ingrediente, comprar dos veces lo mismo, adquirir algo que ya estaba en casa o descubrir en la caja que el gasto superó lo previsto. Además, en el supermercado no se compran cantidades exactas, sino presentaciones comerciales (una docena de huevos, un paquete de 500~g de carne), lo que hace que el costo real difiera del que se obtendría multiplicando cantidades por precios unitarios.
+
+Como antecedente, en el preproyecto de la materia se construyó un primer sistema en Prolog que, a partir de un menú y de la despensa, calculaba los productos faltantes, la lista de compras agrupada por pasillo y su costo usando un precio por unidad. Ese sistema mostró que el problema se presta a una solución declarativa, pero tenía cuatro limitaciones: (i)~los datos eran estáticos, por lo que la despensa y el menú no podían cambiar durante el uso; (ii)~los precios por unidad eran irreales, pues no se compran 250~g de arroz sueltos sino una bolsa de 500~g; (iii)~el sistema solo calculaba, sin capacidad de \emph{decidir} entre alternativas, por ejemplo qué menú conviene con un presupuesto dado, y (iv)~su uso se limitaba al intérprete de Prolog.
+
+El \textbf{objetivo general} de este trabajo es ampliar el preproyecto hasta obtener un sistema experto que planee la lista del súper con presupuesto, manteniendo toda la lógica en el paradigma lógico. Los \textbf{objetivos específicos}, uno por ampliación, son:
+\begin{enumerate}
+  \item \emph{Despensa dinámica}: permitir agregar y consumir productos, cocinar recetas y modificar el menú, con persistencia del estado.
+  \item \emph{Presentaciones comerciales}: calcular la combinación de paquetes de menor costo que cubre lo que falta de cada producto.
+  \item \emph{Planeador con presupuesto}: generar menús de $N$ recetas cuyo costo de compra no supere una cantidad dada.
+  \item \emph{Interfaz web}: ofrecer una interfaz gráfica en el navegador en la que SWI-Prolog actúe como motor de inferencia.
+\end{enumerate}
+
+El resto del artículo se organiza así: la Sección~\ref{sec:justificacion} justifica el uso del paradigma lógico; la Sección~\ref{sec:metodologia} describe la metodología, la representación del conocimiento y las reglas principales; la Sección~\ref{sec:herramientas} enumera las herramientas empleadas y explica los algoritmos con que se resuelven esas reglas; la Sección~\ref{sec:resultados} presenta los resultados con capturas del sistema, y la Sección~\ref{sec:conclusiones} expone las conclusiones y el trabajo futuro.
+
+% =====================================================================
+\section{Justificación del paradigma empleado}
+\label{sec:justificacion}
+
+El problema de la lista del súper es, en esencia, de \emph{representación de conocimiento e inferencia} y no de cómputo numérico intensivo. El conocimiento vincula objetos entre sí (una receta \emph{necesita} cierta cantidad de un producto; un producto \emph{se vende} en ciertas presentaciones; la despensa \emph{tiene} cierta cantidad) y las preguntas que interesan son consultas sobre esos vínculos: qué falta, qué se puede preparar, qué conviene comprar. La programación lógica, que nació precisamente para expresar conocimiento como cláusulas (hechos y reglas) y obtener respuestas por deducción~\cite{colmerauer1993}, encaja de forma natural con esta estructura.
+
+\textbf{Declaratividad.} En Prolog, una regla se lee casi igual que su enunciado en español. La regla \texttt{comprar/2} (Listado~\ref{lst:comprar}, Sección~\ref{sec:reglas}) dice: ``para un menú hay que comprar $C$ de $P$ si el menú requiere un total $T$, en la despensa hay $D$, $T > D$ y $C = T - D$''. No hay ciclos, índices ni estructuras auxiliares: solo el predicado~\cite{clocksin2003}.
+
+\textbf{Backtracking como mecanismo de búsqueda.} Cuando una consulta admite varias soluciones, el motor de Prolog las explora automáticamente retrocediendo a la última elección pendiente~\cite{bratko2012}. Así, \texttt{comprar\_en\_pasillo/3} enumera todos los productos de un pasillo sin programar un ciclo, y el mismo mecanismo sostiene la búsqueda en \texttt{cubrir/4} y en el planeador (Sección~\ref{sec:algoritmos}): el control de la búsqueda lo aporta el lenguaje.
+
+\textbf{Predicados reversibles.} Un mismo hecho sirve para preguntas en distintas direcciones. El predicado \texttt{necesita/3}, de la forma \texttt{necesita(Receta, Producto, Cantidad)}, responde tanto ``¿qué ingredientes lleva esta receta?'' como ``¿qué recetas usan este producto?''; el predicado \texttt{usa/2} es solo una vista del mismo predicado con los argumentos invertidos: \texttt{usa(P, R) :- necesita(R, P, \_).}
+
+\textbf{Separación entre conocimiento y control.} Kowalski resumió esta idea como \emph{Algorithm = Logic + Control}~\cite{kowalski1979}: la lógica dice \emph{qué} es verdad y el control decide \emph{cómo} se busca. En el sistema, agregar una receta o una presentación nueva consiste en agregar hechos; ninguna regla cambia.
+
+\textbf{Base de conocimiento dinámica.} El mundo del problema cambia: se compra, se cocina, se modifica el menú. Prolog permite modelarlo con \texttt{assertz/1} y \texttt{retract/1} sobre los hechos \texttt{despensa/2} y \texttt{menu/1}, de modo que las mismas reglas responden con el estado actualizado.
+
+\textbf{Contraste con otros paradigmas.} En un lenguaje imperativo habría que programar explícitamente los recorridos sobre recetas y productos, las estructuras para acumular totales, los ciclos anidados para probar combinaciones de paquetes y de recetas, y la lógica de retroceso cuando una alternativa no sirve. En un lenguaje funcional los recorridos se expresarían con funciones de orden superior, pero la búsqueda de alternativas seguiría siendo explícita (por ejemplo, generando listas de candidatos y filtrándolas). En Prolog, la unificación y el backtracking proporcionan ese comportamiento sin código adicional~\cite{sterling1994}.
+
+La Tabla~\ref{tab:elementos} resume dónde se usa cada elemento del paradigma en el sistema.
+
+\begin{table}[!t]
+\centering
+\caption{Elementos del paradigma lógico y su uso en el sistema}
+\label{tab:elementos}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\columnwidth}>{\raggedright\arraybackslash}p{0.66\columnwidth}@{}}
+\toprule
+\textbf{Elemento} & \textbf{Dónde se usa} \\
+\midrule
+Hechos & \texttt{producto/3}, \texttt{presentacion/4}, \texttt{necesita/3} (97 hechos) \\
+Reglas & \texttt{falta/3}, \texttt{puede\_preparar/1}, \texttt{comprar/2}, \texttt{comprar\_en\_pasillo/3} \\
+Unificación & \texttt{casi\_puede/2} (lista de un solo faltante \texttt{[P]}), patrones \texttt{pres/3} $\rightarrow$ \texttt{paquete/4} \\
+Backtracking & \texttt{between/3} en \texttt{cubrir/4}; \texttt{combinacion/3} y \texttt{menu\_valido/4} \\
+Recursión & \texttt{cubrir/4}, \texttt{combinacion/3}, \texttt{consumir\_ingredientes/1} \\
+Negación por falla & \texttt{casi\_puede/2}: \texttt{\textbackslash+ puede\_preparar(R)} \\
+\texttt{forall/2}, \texttt{findall/3}, \texttt{setof/3}, \texttt{aggregate\_}\allowbreak\texttt{all/3} & \texttt{puede\_preparar/1}; \texttt{receta/1}; \texttt{requerido/3}; \texttt{mejor\_compra/4} \\
+Base dinámica (\texttt{assert}/\allowbreak\texttt{retract}) & \texttt{despensa/2} y \texttt{menu/1} en \texttt{acciones.pl} y \texttt{estado.pl} \\
+Corte (\texttt{!}) & \texttt{disponible/2} (valor por omisión 0), casos de \texttt{cubrir/4} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Metodología}
+\label{sec:metodologia}
+
+\textbf{Terminología.} En este artículo se usan los siguientes términos. Un \emph{predicado} se identifica por su nombre y su aridad, por ejemplo \texttt{comprar/2}; un predicado representa una relación entre sus argumentos. Un \emph{hecho} es una cláusula sin cuerpo, como \texttt{necesita(tacos, carne, 500).}, y una \emph{regla} es una cláusula con cabeza y cuerpo (\texttt{Cabeza :- Cuerpo}). El término \emph{cláusula} se reserva para referirse a hechos y reglas a la vez.
+
+El desarrollo se realizó en siete fases, en el orden fijado por la especificación del proyecto, y al final de cada una se ejecutó la batería de pruebas antes de continuar:
+\begin{enumerate}
+  \item \emph{Reestructuración}: el preproyecto, que era un solo archivo, se dividió en módulos (base de conocimiento estática, estado dinámico, reglas) y el cálculo de compras se \emph{parametrizó por menú} con predicados de la forma \texttt{*\_para(Menu, \ldots)}, conservando los predicados originales como casos particulares sobre el menú actual.
+  \item \emph{Presentaciones comerciales}: el precio pasó de cada producto a cada presentación y se implementaron las reglas \texttt{cubrir/4} y \texttt{mejor\_compra/4}.
+  \item \emph{Planeador}: \texttt{combinacion/3}, \texttt{menu\_valido/4} y \texttt{generar\_menus/4}.
+  \item \emph{Despensa dinámica y persistencia} del estado en archivo.
+  \item \emph{Servidor HTTP} con una API JSON de 14 rutas.
+  \item \emph{Interfaz web} en HTML, CSS y JavaScript.
+  \item \emph{Pruebas y documentación}.
+\end{enumerate}
+
+La Fig.~\ref{fig:arquitectura} muestra la arquitectura resultante. El navegador solo presenta datos y envía formularios; \texttt{servidor.pl} traduce cada petición JSON en una consulta; los módulos de inferencia resuelven la consulta sobre la base de conocimiento, y el estado dinámico se guarda en \texttt{datos/estado.pl}.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  caja/.style={draw, rounded corners=2pt, align=center, font=\footnotesize,
+               text width=0.80\columnwidth, inner sep=4pt},
+  flecha/.style={{Latex[length=1.6mm]}-{Latex[length=1.6mm]}, thick},
+  etiqueta/.style={font=\scriptsize, right, align=left},
+  node distance=0.62cm]
+\node[caja, fill=black!6] (nav) {\textbf{Navegador} (HTML/CSS/JavaScript)\\ presenta datos y envía formularios};
+\node[caja, below=of nav] (srv) {\texttt{servidor.pl} (biblioteca HTTP de SWI-Prolog)\\ traduce JSON $\leftrightarrow$ consultas};
+\node[caja, below=of srv, fill=black!6] (motor) {\textbf{Motor de inferencia}\\ \texttt{reglas} $\cdot$ \texttt{compras} $\cdot$ \texttt{planeador} $\cdot$ \texttt{acciones}};
+\node[caja, below=of motor] (base) {\textbf{Base de conocimiento}\\ hechos estáticos (\texttt{producto/3}, \texttt{presentacion/4}, \texttt{necesita/3})\\ + hechos dinámicos (\texttt{despensa/2}, \texttt{menu/1})};
+\node[caja, below=of base, text width=0.45\columnwidth] (arch) {\texttt{datos/estado.pl}};
+\draw[flecha] (nav) -- node[etiqueta] {JSON / HTTP} (srv);
+\draw[flecha] (srv) -- node[etiqueta] {consultas} (motor);
+\draw[flecha] (motor) -- node[etiqueta] {unificación, \texttt{assert}/\texttt{retract}} (base);
+\draw[flecha] (base) -- node[etiqueta] {guardar / cargar} (arch);
+\end{tikzpicture}
+\caption{Arquitectura del sistema: todos los predicados residen en Prolog; el navegador solo presenta.}
+\label{fig:arquitectura}
+\end{figure}
+
+\subsection{Representación del conocimiento}
+
+El conocimiento se representa con cinco predicados (Tabla~\ref{tab:representacion}). Los tres primeros se definen con hechos estáticos: 22 productos, 34 presentaciones comerciales y 41 hechos \texttt{necesita/3} que describen 10 recetas, es decir, 97 hechos. Los dos últimos se definen con hechos dinámicos y forman el estado: el estado inicial contiene 8 productos en la despensa y 3 recetas en el menú (tacos, huevos a la mexicana y arroz rojo). Las cantidades se expresan en la unidad de cada producto (pieza, gramo, mililitro, manojo o rebanada) y los precios, en pesos por paquete.
+
+\begin{table}[!t]
+\centering
+\caption{Predicados de la base de conocimiento}
+\label{tab:representacion}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.30\columnwidth}>{\raggedright\arraybackslash}p{0.63\columnwidth}@{}}
+\toprule
+\textbf{Predicado} & \textbf{Hecho de ejemplo} \\
+\midrule
+\texttt{producto/3} (estático) & \texttt{producto(carne, gramo, carnes).} \\
+\texttt{presentacion/4} (estático) & \texttt{presentacion(carne, 'paquete 500 g', 500, 95).} \\
+\texttt{necesita/3} (estático) & \texttt{necesita(tacos, carne, 500).} \\
+\texttt{despensa/2} (dinámico) & \texttt{despensa(tortilla, 10).} \\
+\texttt{menu/1} (dinámico) & \texttt{menu(tacos).} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reglas principales}
+\label{sec:reglas}
+
+Esta subsección describe, de forma declarativa, \emph{qué} infiere cada regla principal; \emph{cómo} las resuelve el motor de Prolog se explica en la Sección~\ref{sec:algoritmos}.
+
+\textbf{\texttt{comprar/2}: qué comprar.} La regla \texttt{comprar\_para/3} (Listado~\ref{lst:comprar}) infiere, para un menú dado, cada producto que falta y la cantidad que hay que comprar: la diferencia entre lo que requiere el menú, calculado por \texttt{requerido/3}, y lo que hay en la despensa, según \texttt{disponible/2}, que vale 0 para un producto no registrado. \texttt{comprar/2} es el caso particular para el menú actual.
+
+\begin{lstlisting}[caption={Regla para decidir qué comprar (\texttt{src/reglas.pl}).},label={lst:comprar}]
+comprar_para(Menu, P, Cantidad) :-
+    requerido(Menu, P, Total), disponible(P, D), Total > D, Cantidad is Total - D.
+comprar(P, C) :- menu_actual(M), comprar_para(M, P, C).
+\end{lstlisting}
+
+\textbf{\texttt{cubrir/4}: cobertura con paquetes.} \texttt{cubrir(Restante, Ps, Sel, Costo)} se cumple cuando \texttt{Sel} asigna a cada presentación \texttt{pres(D, Co, Pr)} de la lista \texttt{Ps} un número $N$ de paquetes cuyo contenido total cubre al menos \texttt{Restante} unidades, y \texttt{Costo} es la suma de los precios. Con una sola presentación (caso base, Listado~\ref{lst:cubrir}), $N$ es el menor número de paquetes que cubre lo restante; con varias, $N$ está entre 0 y $\lceil \mathit{Restante}/\mathit{Co}\rceil$ y las demás presentaciones cubren lo que queda. Una regla adicional (no mostrada) asigna cero paquetes a todas las presentaciones cuando la cantidad ya está cubierta. Una misma consulta tiene, por tanto, una solución por cada combinación de paquetes que cubre la cantidad.
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[caption={Caso base y caso recursivo de \texttt{cubrir/4} (\texttt{src/compras.pl}).},label={lst:cubrir}]
+cubrir(Restante, [pres(D, Co, Pr)], [paquete(D, Co, Pr, N)], Costo) :-   % caso base
+    !,
+    N is max(0, ceiling(Restante / Co)),
+    Costo is N * Pr.
+cubrir(Restante, [pres(D, Co, Pr)|Ps], [paquete(D, Co, Pr, N)|Sel], Costo) :-  % caso recursivo
+    Max is ceiling(Restante / Co),
+    between(0, Max, N),
+    Restante1 is Restante - N * Co,
+    cubrir(Restante1, Ps, Sel, Costo1),
+    Costo is N * Pr + Costo1.
+\end{lstlisting}
+\end{minipage}
+
+\textbf{\texttt{mejor\_compra/4}: mejor compra.} \texttt{mejor\_compra(P, Cantidad, Paquetes, Costo)} se cumple cuando \texttt{Paquetes} es, entre las soluciones de \texttt{cubrir/4} para las presentaciones de \texttt{P} (obtenidas con \texttt{presentaciones/2}), la de menor costo y, en empate, la de menor sobrante, es decir, la que deja menos contenido comprado por encima de lo requerido; los paquetes con $N = 0$ se omiten (Listado~\ref{lst:mejor}).
+
+\begin{lstlisting}[caption={Selección de la mejor alternativa (\texttt{src/compras.pl}).},label={lst:mejor}]
+mejor_compra(P, Cantidad, Paquetes, Costo) :-
+    presentaciones(P, Ps), Ps \== [],
+    findall(k(C, S)-Sel,
+            ( cubrir(Cantidad, Ps, Sel, C),
+              contenido_total(Sel, T), S is T - Cantidad ),
+            Opciones),
+    keysort(Opciones, [k(Costo, _)-Mejor|_]),
+    exclude(paquete_vacio, Mejor, Paquetes).
+\end{lstlisting}
+
+\textbf{\texttt{combinacion/3}: combinaciones.} \texttt{combinacion(N, L, C)} se cumple cuando \texttt{C} es una sublista de $N$ elementos de \texttt{L}, sin repetidos y en el mismo orden que en \texttt{L}. Sus tres cláusulas (Listado~\ref{lst:combinacion}) se leen así: la única combinación de 0 elementos es la lista vacía; una combinación de $N$ elementos de \texttt{[X|Xs]} contiene a \texttt{X} junto con $N-1$ elementos de \texttt{Xs}, o bien no contiene a \texttt{X} y toma sus $N$ elementos de \texttt{Xs}.
+
+\begin{lstlisting}[caption={Combinaciones de $N$ elementos (\texttt{src/planeador.pl}).},label={lst:combinacion}]
+combinacion(0, _, []).
+combinacion(N, [X|Xs], [X|Ys]) :- N > 0, N1 is N - 1, combinacion(N1, Xs, Ys).
+combinacion(N, [_|Xs], Ys)     :- N > 0, combinacion(N, Xs, Ys).
+\end{lstlisting}
+
+\textbf{\texttt{generar\_menus/4}: menús con presupuesto.} \texttt{menu\_valido(N, Presupuesto, Menu, Costo)} se cumple cuando \texttt{Menu} es una combinación de $N$ recetas y \texttt{Costo}, el costo de comprar lo que le falta con la despensa actual (\texttt{costo\_compra\_para/2}, que se apoya en \texttt{mejor\_compra/4}), no excede \texttt{Presupuesto}. \texttt{generar\_menus(N, Presupuesto, Max, Resultados)} se cumple cuando los datos son válidos (\texttt{validar\_planeacion/3}) y \texttt{Resultados} contiene los \texttt{Max} menús válidos más baratos, ordenados por costo (Listado~\ref{lst:menus}).
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[caption={Menús válidos y mejores menús (\texttt{src/planeador.pl}).},label={lst:menus}]
+menu_valido(N, Presupuesto, Menu, Costo) :-
+    findall(R, receta(R), Recetas),
+    combinacion(N, Recetas, Menu),
+    costo_compra_para(Menu, Costo),
+    Costo =< Presupuesto.
+
+generar_menus(N, Presupuesto, Max, Resultados) :-
+    validar_planeacion(N, Presupuesto, Max),
+    findall(Costo-Menu, menu_valido(N, Presupuesto, Menu, Costo), Pares),
+    msort(Pares, Ordenados),
+    primeros(Max, Ordenados, Mejores),
+    findall(menu(M, C), member(C-M, Mejores), Resultados).
+\end{lstlisting}
+\end{minipage}
+
+\textbf{\texttt{cocinar/1}: cocinar.} \texttt{cocinar(R)} tiene éxito solo si \texttt{R} es una receta existente (\texttt{validar\_receta/1}) y \texttt{puede\_preparar(R)} se cumple; su efecto es descontar de la despensa cada ingrediente de \texttt{R}, quitar \texttt{R} del menú y guardar el estado (Listado~\ref{lst:cocinar}). Si falta algún producto, lanza un error que enumera los faltantes y la base de conocimiento no cambia. El descuento lo define \texttt{consumir\_ingredientes/1} (Listado~\ref{lst:consumir}): se cumple para la lista vacía y, para \texttt{[P-Q|Resto]}, cuando se quitan \texttt{Q} unidades de \texttt{P} con \texttt{quitar\_cantidad/2} y se consume el resto.
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[caption={Validación y consumo al cocinar (\texttt{src/acciones.pl}).},label={lst:cocinar}]
+cocinar(R) :-
+    validar_receta(R),
+    (   puede_preparar(R) -> true
+    ;   findall(P, falta(R, P, _), Faltan),
+        atomic_list_concat(Faltan, ', ', Texto),
+        format(string(M), "No se puede preparar ~w; falta: ~w", [R, Texto]),
+        throw(error_usuario(M))
+    ),
+    findall(P-Q, necesita(R, P, Q), Ingredientes),
+    consumir_ingredientes(Ingredientes),
+    retractall(menu(R)),
+    guardar_estado.
+\end{lstlisting}
+\end{minipage}
+
+\begin{lstlisting}[caption={Consumo de la lista de ingredientes (\texttt{src/acciones.pl}).},label={lst:consumir}]
+consumir_ingredientes([]).
+consumir_ingredientes([P-Q|Resto]) :-
+    quitar_cantidad(P, Q),
+    consumir_ingredientes(Resto).
+\end{lstlisting}
+
+\subsection{Decisiones de diseño}
+
+\textbf{Toda la lógica vive en Prolog.} El servidor HTTP solo traduce JSON a consultas y el JavaScript solo dibuja lo que recibe: no suma costos, no filtra, no ordena ni decide qué receta se puede preparar. Incluso el texto ``2 piezas de jitomate'', con plural y abreviaturas, lo construye un predicado de Prolog (\texttt{cantidad\_texto/3}). Cada sección de la interfaz muestra la consulta que la produjo, de modo que el comportamiento visible es atribuible al motor de inferencia.
+
+\textbf{La entrada del usuario nunca se evalúa como término.} El servidor no usa \texttt{term\_to\_atom/2} ni \texttt{read\_term/2} sobre datos recibidos. Un texto del JSON solo se convierte en átomo si coincide con un producto o una receta existente; las cantidades deben ser enteros positivos. Cualquier dato inválido produce un error HTTP~400 con un mensaje en español.
+
+\textbf{Persistencia en archivo.} El estado se guarda en el archivo \texttt{datos/estado.pl}: cada acción que lo modifica lo reescribe con \texttt{portray\_clause/2}, y al iniciar el sistema lo vuelve a cargar leyendo término por término y aceptando solo hechos \texttt{despensa/2} y \texttt{menu/1}. Reiniciar borra ese archivo y vuelve al estado inicial.
+
+\textbf{Pruebas aisladas.} El archivo de estado se indica con un hecho dinámico (\texttt{archivo\_estado/1}); las pruebas usan un archivo distinto y lo borran al terminar, de modo que ejecutar las pruebas no altera los datos del usuario.
+
+\FloatBarrier
+% =====================================================================
+\section{Herramientas}
+\label{sec:herramientas}
+
+\subsection{Software}
+\begin{itemize}
+  \item \textbf{SWI-Prolog 10.0.2}~\cite{wielemaker2012,swiman}, con las bibliotecas \texttt{http/thread\_httpd}, \texttt{http/http\_dispatch}, \texttt{http/http\_json} y \texttt{http/http\_files} para el servidor web~\cite{swihttp}, y \texttt{plunit} para las pruebas unitarias.
+  \item \textbf{HTML5, CSS3 y JavaScript} sin bibliotecas ni dependencias externas, por lo que la interfaz funciona sin conexión a internet; se usa desde cualquier navegador moderno.
+  \item \textbf{Git} y GitHub para el control de versiones y la distribución al equipo.
+  \item \textbf{Node.js} y Microsoft Edge en modo sin ventana (\emph{headless}) para generar de forma automática las capturas de pantalla de la Sección~\ref{sec:resultados}.
+\end{itemize}
+
+\subsection{Algoritmos y técnicas}
+\label{sec:algoritmos}
+
+Las reglas de la Sección~\ref{sec:reglas} solo declaran qué se infiere; esta subsección explica los algoritmos con que el motor de SWI-Prolog las resuelve.
+
+\textbf{Resolución SLD y unificación.} Toda consulta se resuelve por resolución SLD: el motor toma la primera cláusula cuya cabeza unifica con la meta, la reemplaza por el cuerpo y resuelve sus metas de izquierda a derecha~\cite{sterling1994}. Así, la regla \texttt{comprar/2}, descrita en la Sección~\ref{sec:reglas}, se resuelve reduciendo la meta a \texttt{menu\_actual/1}, \texttt{requerido/3} y \texttt{disponible/2}. La unificación, además de ligar variables, distingue casos: en \texttt{casi\_puede/2} la lista de faltantes unifica con \texttt{[P]} solo cuando falta un único producto, y en la cabeza de \texttt{cubrir/4} cada término \texttt{pres/3} se transforma en un término \texttt{paquete/4}.
+
+\textbf{Backtracking cronológico.} Cuando una meta tiene varias soluciones, el motor retrocede a la última elección pendiente~\cite{bratko2012}; por eso \texttt{comprar\_en\_pasillo/3} enumera los productos de un pasillo sin un ciclo explícito. El corte (\texttt{!}) descarta las elecciones que no deben reconsiderarse, como el valor por omisión 0 de \texttt{disponible/2} y el caso base de \texttt{cubrir/4}.
+
+\textbf{Recursión y búsqueda exhaustiva con poda.} La regla \texttt{cubrir/4}, descrita en la Sección~\ref{sec:reglas}, se resuelve recorriendo recursivamente la lista de presentaciones, ordenada de mayor a menor contenido. Para la primera presentación, \texttt{between/3} propone $N = 0, 1, \ldots, \lceil \mathit{Restante}/\mathit{Co}\rceil$; con cada valor se resta lo cubierto y se recurre sobre las demás presentaciones, y al retroceder el motor vuelve a \texttt{between/3} para probar el siguiente $N$. La cota superior de $N$ poda la búsqueda: nunca se prueban más paquetes de una presentación de los que bastan para cubrir lo restante por sí solos. \texttt{consumir\_ingredientes/1} sigue el esquema de recursión sobre listas, con la lista vacía como caso base, y modifica la base dinámica con \texttt{retract/1} y \texttt{assertz/1}.
+
+\textbf{Criterio \texttt{k(Costo, Sobrante)}.} La regla \texttt{mejor\_compra/4} se resuelve reuniendo con \texttt{findall/3} todas las soluciones de \texttt{cubrir/4}, cada una con la clave \texttt{k(Costo, Sobrante)}, y ordenándolas con \texttt{keysort/2}. Como el orden estándar de términos de Prolog compara los argumentos de izquierda a derecha, la primera clave es la de menor costo y, entre iguales, la de menor sobrante, sin código adicional de desempate. Por ejemplo, para 1200~g de carne, con presentaciones de 1~kg (\$180) y 500~g (\$95), \texttt{cubrir/4} produce tres soluciones: 3 paquetes de 500~g (\$285), un paquete de cada tipo (\$275) y 2 paquetes de 1~kg (\$360); se elige la de \$275, con un sobrante de 300~g.
+
+\textbf{Generar y probar en el planeador.} La regla \texttt{combinacion/3} se resuelve por backtracking: la segunda cláusula toma la rama que incluye el primer elemento y, al retroceder, la tercera explora la que lo excluye, de modo que se obtienen todas las combinaciones sin permutaciones. Sobre ellas, \texttt{menu\_valido/4} aplica el esquema \emph{generar y probar}~\cite{sterling1994}: cada combinación generada se prueba contra el presupuesto y se descarta si lo excede (poda por presupuesto); \texttt{generar\_menus/4} reúne las que sobreviven con \texttt{findall/3} y las ordena con \texttt{msort/2}. La búsqueda es exhaustiva: con 10 recetas y $N = 3$ se evalúan $C(10,3) = 120$ menús.
+
+\textbf{Otras técnicas.} Negación por falla (\texttt{\textbackslash+}) en \texttt{casi\_puede/2}~\cite{clocksin2003}; predicados de agregación \texttt{findall/3}, \texttt{setof/3} y \texttt{aggregate\_all/3}, y base de conocimiento dinámica con \texttt{assertz/1} y \texttt{retract/1}.
+
+\subsection{Artículos y libros consultados}
+Los fundamentos de Prolog y la programación lógica se tomaron de~\cite{bratko2012,clocksin2003,sterling1994}; la separación entre lógica y control, de~\cite{kowalski1979}; el origen del lenguaje, de~\cite{colmerauer1993}, y los detalles de SWI-Prolog y su biblioteca HTTP, de~\cite{wielemaker2012,swiman,swihttp}.
+
+\FloatBarrier
+% =====================================================================
+\section{Resultados}
+\label{sec:resultados}
+
+Todas las cifras de esta sección se obtuvieron ejecutando el sistema a partir del estado inicial. La Tabla~\ref{tab:escenarios} resume las consultas de demostración ejecutadas en consola y sus respuestas reales; entre ellas, \texttt{lista\_compras/1} devuelve los productos por comprar y \texttt{costo\_total/1}, su costo. Las figuras de las subsecciones siguientes muestran las mismas situaciones en la interfaz web.
+
+\begin{table}[!htbp]
+\centering
+\caption{Escenarios de demostración en consola (estado inicial)}
+\label{tab:escenarios}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.43\columnwidth}>{\raggedright\arraybackslash}p{0.50\columnwidth}@{}}
+\toprule
+\textbf{Consulta} & \textbf{Resultado} \\
+\midrule
+\texttt{lista\_compras(L)} & \texttt{[arroz-250, carne-500, cebolla-2, cilantro-1, jitomate-3, limon-3, tortilla-8]} \\
+\texttt{costo\_total(T)} & \texttt{T = 162} \\
+\texttt{comprar\_en\_pasillo(}\allowbreak\texttt{frutas\_verduras, P, C)} & 4 soluciones: cebolla 2, cilantro 1, jitomate 3, limón 3 \\
+\texttt{mejor\_compra(carne, 1200, Pk, C)} & 1 paquete de 1~kg + 1 de 500~g; \texttt{C = 275} \\
+\texttt{puede\_preparar(R)} & \texttt{pasta\_con\_queso} \\
+\texttt{casi\_puede(R, P)} & huevos a la mexicana--jitomate; licuado de plátano--plátano \\
+\texttt{generar\_menus(3, 150, 5, R)} & 5 menús de \$11, \$25, \$29, \$33 y \$35 \\
+\texttt{agregar\_despensa(}\allowbreak\texttt{carne, 500)}, luego \texttt{costo\_total(T)} & la carne sale de la lista; \texttt{T = 67} \\
+\texttt{cocinar(}\allowbreak\texttt{pasta\_con\_queso)}, luego \texttt{disponible/2} & pasta 300, queso 50, leche 750 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Despensa y recetas}
+
+La Fig.~\ref{fig:despensa} muestra el estado inicial de la despensa: 8 productos con su cantidad, unidad y pasillo. Junto al título aparece la consulta que generó los datos (\texttt{?- despensa(P, C), menu(R).}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{01_despensa_recorte.png}
+\caption{Pestaña Despensa con el estado inicial: 8 productos y la consulta Prolog que los obtuvo.}
+\label{fig:despensa}
+\end{figure}
+
+En la pestaña de recetas (Fig.~\ref{fig:recetas}), cada tarjeta indica si la receta se puede preparar o qué le falta. Con el estado inicial, la única receta preparable es pasta con queso; a huevos a la mexicana solo le falta jitomate y al licuado de plátano solo le faltan plátanos, que son exactamente las respuestas de \texttt{casi\_puede/2}. El botón \emph{Cocinar} solo está habilitado cuando \texttt{puede\_preparar/1} se cumple. La pestaña \emph{Sugerencias} (Fig.~\ref{fig:sugerencias}) presenta esas mismas dos listas.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth,trim=0 0 0 552,clip]{02_recetas_recorte.png}
+\caption{Pestaña Recetas y menú (recorte con 3 de las 10 recetas): insignias ``Se puede preparar'', ``Le falta'' y ``En el menú'', obtenidas con \texttt{puede\_preparar/1}, \texttt{falta/3} y \texttt{menu/1}.}
+\label{fig:recetas}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{05_sugerencias_recorte.png}
+\caption{Pestaña Sugerencias: recetas preparables y recetas a las que les falta un solo producto.}
+\label{fig:sugerencias}
+\end{figure}
+
+\FloatBarrier
+\subsection{Lista de compras}
+
+La Fig.~\ref{fig:lista} presenta la lista del menú inicial agrupada por pasillo, con el paquete sugerido y el costo de cada producto: arroz \$18, carne \$95, cebolla \$12, cilantro \$10, jitomate \$15, limón \$6 y tortilla \$6, para un total de \$162. El preproyecto, que multiplicaba cantidades exactas por precios unitarios, obtenía \$144.5 para el mismo menú. La diferencia se debe a que ahora se compran paquetes completos: para 8 tortillas se compra el paquete de 10 (\$6) y para 250~g de arroz, la bolsa de 500~g (\$18). También se observa que el sistema no elige siempre el paquete más grande: para 3 jitomates conviene comprar 3 piezas (\$15) y no la bolsa de 6 (\$25).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth,trim=0 0 0 50,clip]{03_lista_compras_recorte.png}
+\caption{Lista de compras del menú inicial, agrupada por pasillo, con paquetes sugeridos y total de \$162.}
+\label{fig:lista}
+\end{figure}
+
+\FloatBarrier
+\subsection{Planeador}
+
+En la Fig.~\ref{fig:planeador} se piden menús de 3 recetas con un presupuesto de \$150 y un máximo de 5 resultados. El sistema evalúa las 120 combinaciones y devuelve, en orden de costo, menús de \$11, \$25, \$29, \$33 y \$35. El más barato (huevos a la mexicana, licuado de plátano y pasta con queso) es el que mejor aprovecha la despensa: la pasta con queso no requiere comprar nada, a los huevos a la mexicana solo les falta un jitomate (\$5) y al licuado, dos plátanos (\$6). Esto ilustra que el costo de cada menú se calcula con el estado actual de la despensa.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{04_planeador_recorte.png}
+\caption{Planeador con $N = 3$ y presupuesto de \$150: los 5 menús más baratos, de \$11 a \$35.}
+\label{fig:planeador}
+\end{figure}
+
+Al pulsar \emph{Usar este menú} en el primer resultado, el sistema reemplaza el menú con \texttt{reemplazar\_menu/1} y recalcula la lista de compras (Fig.~\ref{fig:usar}): solo hay que comprar 1 jitomate (\$5) y 2 plátanos (\$6), con un total de \$11, que coincide con el costo que reportó el planeador.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{07_lista_tras_usar_menu_recorte.png}
+\caption{Lista de compras después de aplicar el menú más barato del planeador: total de \$11.}
+\label{fig:usar}
+\end{figure}
+
+\FloatBarrier
+\subsection{Validación de errores}
+
+La Fig.~\ref{fig:error} muestra el intento de consumir 99\,999~ml de aceite cuando solo hay 1000~ml. El sistema responde con el mensaje ``No hay suficiente aceite: hay 1000 y se pidieron 99999'' y la despensa conserva los 1000~ml, porque las acciones validan todos sus argumentos antes de modificar la base de conocimiento.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{06_error_validacion_recorte.png}
+\caption{Error de validación al consumir más aceite del disponible; el estado no cambia.}
+\label{fig:error}
+\end{figure}
+
+\FloatBarrier
+\subsection{Pruebas automatizadas y tamaño del sistema}
+
+El sistema cuenta con 40 pruebas unitarias escritas con \texttt{plunit}, agrupadas como se muestra en la Tabla~\ref{tab:pruebas}; todas pasan. Las pruebas comprueban los valores esperados con el estado inicial, los casos de error (producto inexistente, cantidad insuficiente, receta que no se puede cocinar, número de recetas inválido) y la persistencia del estado.
+
+\begin{table}[!htbp]
+\centering
+\caption{Pruebas automatizadas (\texttt{plunit})}
+\label{tab:pruebas}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.28\columnwidth}c>{\raggedright\arraybackslash}p{0.35\columnwidth}c@{}}
+\toprule
+\textbf{Grupo} & \textbf{Pruebas} & \textbf{Qué verifica} & \textbf{Resultado} \\
+\midrule
+\texttt{reglas} & 6 & lista de compras, disponibilidad, recetas preparables y casi preparables & pasan \\
+\texttt{compras} & 7 & costo total de 162, mejor compra, sobrante, orden de presentaciones & pasan \\
+\texttt{planeador} & 6 & combinaciones, 120 menús, presupuesto, validación & pasan \\
+\texttt{acciones} & 14 & agregar, consumir, cocinar, errores, menú, persistencia & pasan \\
+\texttt{cantidad\_texto} & 7 & plurales y abreviaturas & pasan \\
+\midrule
+\textbf{Total} & \textbf{40} & & \textbf{40/40} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La lógica en \texttt{src/} suma 105 hechos y 57 reglas en 512 líneas, de las cuales 97 hechos forman la base de conocimiento estática. El servidor (\texttt{servidor.pl}) tiene 223 líneas con 37 reglas, y la interfaz web, 467 líneas entre HTML, CSS y JavaScript. Respecto al preproyecto, el catálogo pasó de 12 a 22 productos y de 4 a 10 recetas.
+
+\FloatBarrier
+% =====================================================================
+\section{Conclusiones y trabajo futuro}
+\label{sec:conclusiones}
+
+Los cuatro objetivos específicos se cumplieron. (1)~Con la \emph{despensa dinámica}, la despensa y el menú se modifican mediante \texttt{assert}/\texttt{retract} y las mismas reglas responden con el estado actualizado: tras agregar 500~g de carne, el costo baja de \$162 a \$67, y tras cocinar pasta con queso la despensa refleja el consumo. (2)~Con las \emph{presentaciones comerciales}, el costo corresponde a lo que realmente se paga, y la búsqueda recursiva de \texttt{cubrir/4} elige combinaciones no evidentes, como un paquete de 1~kg más uno de 500~g para 1200~g de carne. (3)~El \emph{planeador} evalúa los 120 menús posibles de 3 recetas y prioriza los que aprovechan la despensa. (4)~La \emph{interfaz web} permite usar el sistema sin conocer Prolog, mientras que toda la inferencia permanece en el motor lógico.
+
+Entre las \textbf{ventajas observadas} del paradigma destacan la concisión (las reglas principales ocupan pocas cláusulas), la legibilidad de las reglas, la búsqueda obtenida sin programarla gracias al backtracking y la extensibilidad: agregar recetas o presentaciones solo requiere agregar hechos.
+
+También se identificaron \textbf{limitaciones}. Prolog trabaja bajo la suposición de mundo cerrado: lo que no está en la base se considera falso, por lo que un producto que no se registró en la despensa se trata como inexistente. La búsqueda del planeador es exhaustiva y crece como $C(n,k)$ con el número de recetas, lo cual es manejable con 10 recetas pero no escalaría a catálogos grandes. La entrada y salida (servidor HTTP, conversión de JSON, persistencia) resultó más laboriosa que en otros lenguajes, y depurar el backtracking exige entender el orden en que el motor explora las alternativas.
+
+Como \textbf{trabajo futuro} se proponen: considerar la caducidad de los productos; incorporar restricciones alimentarias; agregar un módulo que explique por qué el sistema tomó cada decisión; aplicar una poda más fuerte o programación lógica con restricciones (CLP(FD)) para escalar el planeador, y permitir varios usuarios con despensas independientes.
+
+% =====================================================================
+\begin{thebibliography}{8}
+
+\bibitem{bratko2012}
+I.~Bratko, \emph{Prolog Programming for Artificial Intelligence}, 4th~ed. Harlow, U.K.: Addison-Wesley, 2012.
+
+\bibitem{clocksin2003}
+W.~F. Clocksin and C.~S. Mellish, \emph{Programming in Prolog}, 5th~ed. Berlin, Germany: Springer, 2003.
+
+\bibitem{sterling1994}
+L.~Sterling and E.~Shapiro, \emph{The Art of Prolog}, 2nd~ed. Cambridge, MA, USA: MIT Press, 1994.
+
+\bibitem{kowalski1979}
+R.~Kowalski, ``Algorithm = logic + control,'' \emph{Communications of the ACM}, vol.~22, no.~7, pp.~424--436, 1979.
+
+\bibitem{colmerauer1993}
+A.~Colmerauer and P.~Roussel, ``The birth of Prolog,'' in \emph{Proc. 2nd ACM SIGPLAN Conf. History of Programming Languages (HOPL-II)}, 1993, pp.~37--52.
+
+\bibitem{wielemaker2012}
+J.~Wielemaker, T.~Schrijvers, M.~Triska, and T.~Lager, ``SWI-Prolog,'' \emph{Theory and Practice of Logic Programming}, vol.~12, no.~1--2, pp.~67--96, 2012.
+
+\bibitem{swiman}
+SWI-Prolog, ``SWI-Prolog Reference Manual.'' [Online]. Available: \url{https://www.swi-prolog.org/pldoc/} (consultado: noviembre 2026).
+
+\bibitem{swihttp}
+SWI-Prolog, ``HTTP support library.'' [Online]. Available: \url{https://www.swi-prolog.org/pldoc/package/http.html} (consultado: noviembre 2026).
+
+\end{thebibliography}
+
+\end{document}
